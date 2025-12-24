@@ -16,15 +16,15 @@ public class OnElectionAction implements OnElectionCallback {
 
     @Override
     public void onElectedToBeLeader() {
-        serviceRegistry.unregisterFromCluster();
-        serviceRegistry.registerForUpdates();
+        serviceRegistry.unregisterServiceInstance();
+        serviceRegistry.subscribeToServiceUpdates();
     }
 
     @Override
     public void onWorker() {
         try {
             String currentServerAddress = String.format("http://%s:%d", InetAddress.getLocalHost().getCanonicalHostName(), port);
-            serviceRegistry.registerToCluster(currentServerAddress);
+            serviceRegistry.registerServiceInstance(currentServerAddress);
         } catch (UnknownHostException e) {
             throw new RuntimeException(e);
         } catch (InterruptedException e) {

@@ -11,11 +11,11 @@ public class LeaderElection implements Watcher {
     private static final String LEADER_ELECTION_NAMESPACE = "/election";
     private String currentNodeName;
 
-    private ZooKeeper zooKeeper;
+    private ZooKeeper zooKeeperClient;
     private OnElectionCallback onElectionCallback;
 
     public LeaderElection(ZooKeeper zooKeeper, OnElectionCallback onElectionCallback) {
-        this.zooKeeper = zooKeeper;
+        this.zooKeeperClient = zooKeeper;
         this.onElectionCallback = onElectionCallback;
     }
 
@@ -23,7 +23,7 @@ public class LeaderElection implements Watcher {
             throws InterruptedException, KeeperException {
 
         String nodePrefix = LEADER_ELECTION_NAMESPACE + "/c_";
-        String fullNodePath = zooKeeper.create(
+        String fullNodePath = zooKeeperClient.create(
                 nodePrefix,
                 new byte[]{},
                 ZooDefs.Ids.OPEN_ACL_UNSAFE,
@@ -44,7 +44,7 @@ public class LeaderElection implements Watcher {
         while (predecessorStat == null) {
 
             List<String> children =
-                    zooKeeper.getChildren(LEADER_ELECTION_NAMESPACE, false);
+                    zooKeeperClient.getChildren(LEADER_ELECTION_NAMESPACE, false);
 
             Collections.sort(children);
             String smallestNode = children.get(0);
@@ -60,7 +60,7 @@ public class LeaderElection implements Watcher {
                         Collections.binarySearch(children, currentNodeName) - 1;
 
                 predecessorNodeName = children.get(predecessorIndex);
-                predecessorStat = zooKeeper.exists(
+                predecessorStat = zooKeeperClient.exists(
                         LEADER_ELECTION_NAMESPACE + "/" + predecessorNodeName,
                         this
                 );
