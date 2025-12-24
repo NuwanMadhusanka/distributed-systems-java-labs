@@ -1,3 +1,5 @@
+package cluster.management;
+
 import org.apache.zookeeper.*;
 import org.apache.zookeeper.data.Stat;
 
@@ -7,36 +9,18 @@ import java.util.List;
 
 public class LeaderElection implements Watcher {
 
-    private static final String ZOOKEEPER_SERVER_ADDRESS = "localhost:2181";
-    private static final int ZOOKEEPER_SESSION_TIMEOUT_MS = 3000;
     private static final String LEADER_ELECTION_NAMESPACE = "/election";
-
-    private ZooKeeper zooKeeper;
     private String currentNodeName;
 
-    public static void main(String[] args)
-            throws IOException, InterruptedException, KeeperException {
+    private ZooKeeper zooKeeper;
+    private OnElectionCallback onElectionCallback;
 
-        LeaderElection leaderElection = new LeaderElection();
-
-        leaderElection.connectToZooKeeper();
-        leaderElection.registerForLeaderElection();
-        leaderElection.performLeaderElection();
-        leaderElection.blockUntilDisconnected();
-        leaderElection.closeConnection();
-
-        System.out.println("Disconnected from ZooKeeper, exiting application");
+    public LeaderElection(ZooKeeper zooKeeper, OnElectionCallback onElectionCallback) {
+        this.zooKeeper = zooKeeper;
+        this.onElectionCallback = onElectionCallback;
     }
 
-    private void connectToZooKeeper() throws IOException {
-        this.zooKeeper = new ZooKeeper(
-                ZOOKEEPER_SERVER_ADDRESS,
-                ZOOKEEPER_SESSION_TIMEOUT_MS,
-                this
-        );
-    }
-
-    private void registerForLeaderElection()
+    public void registerForLeaderElection()
             throws InterruptedException, KeeperException {
 
         String nodePrefix = LEADER_ELECTION_NAMESPACE + "/c_";
@@ -52,7 +36,7 @@ public class LeaderElection implements Watcher {
                 fullNodePath.replace(LEADER_ELECTION_NAMESPACE + "/", "");
     }
 
-    private void performLeaderElection()
+    public void performLeaderElection()
             throws InterruptedException, KeeperException {
 
         Stat predecessorStat = null;
@@ -68,6 +52,7 @@ public class LeaderElection implements Watcher {
 
             if (smallestNode.equals(currentNodeName)) {
                 System.out.println("I am the leader");
+                onElectionCallback.onElectedToBeLeader();
                 return;
             } else {
                 System.out.println("I am not the leader");
@@ -83,41 +68,19 @@ public class LeaderElection implements Watcher {
             }
         }
 
+        onElectionCallback.onWorker();
         System.out.println("Watching znode: " + predecessorNodeName);
         System.out.println();
-    }
-
-    private void blockUntilDisconnected() throws InterruptedException {
-        synchronized (zooKeeper) {
-            zooKeeper.wait();
-        }
-    }
-
-    private void closeConnection() throws InterruptedException {
-        zooKeeper.close();
     }
 
     @Override
     public void process(WatchedEvent event) {
         switch (event.getType()) {
-
-            case None:
-                if (event.getState() == Event.KeeperState.SyncConnected) {
-                    System.out.println("Successfully connected to ZooKeeper");
-                } else {
-                    synchronized (zooKeeper) {
-                        System.out.println("ZooKeeper connection closed");
-                        zooKeeper.notifyAll();
-                    }
-                }
-                break;
-
             case NodeDeleted:
                 try {
                     performLeaderElection();
                 } catch (InterruptedException | KeeperException ignored) {
                 }
-                break;
         }
     }
 }
