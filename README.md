@@ -1,210 +1,340 @@
-# ZooKeeper Leader Election Implementation
+# ZooKeeper Service Registry & Discovery
 
-A Java implementation of the ZooKeeper leader election algorithm for learning distributed systems and cloud computing concepts.
+A comprehensive Java implementation demonstrating **Service Registry** and **Service Discovery** patterns using Apache ZooKeeper. This project is designed for learning distributed systems concepts focusing on dynamic service registration, discovery, and cluster membership management.
 
-## Features
+> **Note**: This branch focuses on Service Registry concepts. Leader Election is covered in a separate branch with its own documentation.
 
-- **Fault Tolerance**: Any number of nodes can fail, and the cluster stays functional
-- **Horizontal Scalability**: Add nodes dynamically without service interruption
-- **No Performance Bottlenecks**: Eliminates the Herd Effect through optimized watch mechanism
+## 🎯 Learning Objectives
 
-## Prerequisites
+This project teaches core service registry concepts:
+- **Service Registration**: How services announce their availability to the cluster
+- **Service Discovery**: How clients find and connect to available services
+- **Dynamic Membership**: Real-time tracking of service instances joining/leaving
+- **Health Monitoring**: Automatic cleanup of failed service instances
+- **ZooKeeper Coordination**: Using ZooKeeper as a service registry backend
 
-- Java Development Kit (JDK) 8 or higher
-- Apache ZooKeeper 3.x
-- Maven or Gradle (optional, for dependency management)
+## 📁 Project Structure
 
-## Dependencies
-
-Add the ZooKeeper client dependency to your project:
-
-### Maven
-```xml
-<dependency>
-    <groupId>org.apache.zookeeper</groupId>
-    <artifactId>zookeeper</artifactId>
-    <version>3.8.0</version>
-</dependency>
+```
+src/main/java/
+├── Application.java                    # Main application demonstrating service registry
+├── OnElectionAction.java              # Integration with leader election (separate concept)
+└── cluster/management/
+    ├── ServiceRegistry.java           # Core service registry implementation
+    ├── LeaderElection.java            # Leader election (covered in separate branch)
+    └── OnElectionCallback.java        # Interface for election callbacks
 ```
 
-### Gradle
-```gradle
-implementation 'org.apache.zookeeper:zookeeper:3.8.0'
+## 🏗️ Service Registry Architecture
+
+### Core Service Registry Component
+
+The `ServiceRegistry` class implements the service registry pattern with these key responsibilities:
+
+1. **Service Registration**: Register service instances with their network addresses
+2. **Service Discovery**: Retrieve list of available service instances
+3. **Health Monitoring**: Automatic cleanup when services become unavailable
+4. **Real-time Updates**: Notify clients when service topology changes
+
+### ZooKeeper Node Structure for Service Registry
+
+```
+/service_registry/                   # Root path for all services
+├── service_node_0000000001         # Service instance 1 (ephemeral sequential)
+├── service_node_0000000002         # Service instance 2 (ephemeral sequential)
+└── service_node_0000000003         # Service instance 3 (ephemeral sequential)
 ```
 
-## Setup Instructions
+Each service node contains:
+- **Node Data**: Service address (e.g., "http://hostname:8080")
+- **Node Type**: Ephemeral Sequential (auto-cleanup on disconnect)
+- **Sequence Number**: Automatic ordering by ZooKeeper
 
-### 1. Install and Start ZooKeeper
+## 🔄 Service Registry Flow
 
-Download ZooKeeper from the [official website](https://zookeeper.apache.org/releases.html).
+### 1. Service Registration Process
 
-**Start ZooKeeper Server:**
+```mermaid
+graph TD
+    A[Service Starts] --> B[Connect to ZooKeeper]
+    B --> C[Create Service Registry Root]
+    C --> D[Register Service Instance]
+    D --> E[Create Ephemeral Sequential Node]
+    E --> F[Store Service Address as Data]
+    F --> G[Service Available for Discovery]
+    G --> H[Monitor for Updates]
+```
+
+### 2. Service Discovery Process
+
+```mermaid
+graph TD
+    A[Client Needs Service] --> B[Query Service Registry]
+    B --> C[Get All Child Nodes]
+    C --> D[Read Service Addresses]
+    D --> E[Return Available Services List]
+    E --> F[Client Selects Service]
+    F --> G[Establish Connection]
+```
+
+### 3. Automatic Cleanup on Failure
+
+```mermaid
+graph TD
+    A[Service Instance Fails] --> B[ZooKeeper Session Expires]
+    B --> C[Ephemeral Node Deleted]
+    C --> D[Watch Event Triggered]
+    D --> E[Registry Updates Service List]
+    E --> F[Clients Get Updated List]
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- **Java 21** or higher
+- **Apache ZooKeeper 3.8.5**
+- **Maven 3.6+**
+
+### 1. Start ZooKeeper Server
+
 ```bash
-# Navigate to ZooKeeper directory
-cd apache-zookeeper-x.x.x-bin
+# Download and start ZooKeeper
+wget https://downloads.apache.org/zookeeper/zookeeper-3.8.5/apache-zookeeper-3.8.5-bin.tar.gz
+tar -xzf apache-zookeeper-3.8.5-bin.tar.gz
+cd apache-zookeeper-3.8.5-bin
 
-# Start the server
+# Start ZooKeeper
 bin/zkServer.sh start  # Linux/Mac
 bin\zkServer.cmd start # Windows
 ```
 
-**Verify ZooKeeper is running:**
-```bash
-bin/zkCli.sh -server localhost:2181
-```
-
 ### 2. Build the Project
 
-**Compile the Java file:**
 ```bash
-javac -cp zookeeper-3.8.0.jar LeaderElection.java
+mvn clean compile assembly:single
 ```
 
-**Create JAR file:**
-```bash
-# Create manifest file
-echo "Main-Class: LeaderElection" > manifest.txt
+### 3. Run Service Registry Demo
 
-# Create JAR
-jar cfm LeaderElection.jar manifest.txt LeaderElection.class
+**Terminal 1 - Service Instance 1:**
+```bash
+java -jar target/zookeeper-leader-election-1.0.0-jar-with-dependencies.jar 8080
 ```
 
-**Or using Maven:**
+**Terminal 2 - Service Instance 2:**
 ```bash
-mvn clean package
+java -jar target/zookeeper-leader-election-1.0.0-jar-with-dependencies.jar 8081
 ```
 
-## Running the Application
-
-### Run Multiple Instances
-
-Open multiple terminal windows and run:
-
-**Terminal 1:**
+**Terminal 3 - Service Instance 3:**
 ```bash
-java -jar LeaderElection.jar
+java -jar target/zookeeper-leader-election-1.0.0-jar-with-dependencies.jar 8082
 ```
 
-**Terminal 2:**
-```bash
-java -jar LeaderElection.jar
-```
+## 📊 Service Registry Output Examples
 
-**Terminal 3:**
-```bash
-java -jar LeaderElection.jar
-```
-
-Or with classpath:
-```bash
-java -cp LeaderElection.jar:zookeeper-3.8.0.jar LeaderElection
-```
-
-## How It Works
-
-### Algorithm Overview
-
-1. **Node Registration**: Each node creates an ephemeral sequential znode under `/election`
-2. **Leader Determination**: The node with the smallest sequence number becomes the leader
-3. **Watch Mechanism**: Non-leader nodes watch only their immediate predecessor (eliminates Herd Effect)
-4. **Re-election**: When a node fails, only the next node is notified and triggers re-election
-
-### Example Output
-
-**Leader Node:**
+### Service Registration:
 ```
 Successfully connected to ZooKeeper
-Created znode: /election/c_0000000001
-I am the leader
+Service instance registered successfully
+Available service addresses: [http://hostname:8080, http://hostname:8081]
 ```
 
-**Follower Node:**
+### Service Discovery Updates:
 ```
-Successfully connected to ZooKeeper
-Created znode: /election/c_0000000003
-I am not the leader
-Watching znode: c_0000000002
+Available service addresses: [http://hostname:8080, http://hostname:8081, http://hostname:8082]
+Available service addresses: [http://hostname:8080, http://hostname:8082]  # After 8081 fails
 ```
 
-## Testing Scenarios
+## 🔍 Key Service Registry Methods
 
-### 1. Leader Failure
-- Start 3 nodes
-- Kill the leader node (Ctrl+C)
-- Observe the next node becoming the new leader
+### ServiceRegistry Class API
 
-### 2. Follower Failure
-- Start 3 nodes
-- Kill a follower node
-- Observe that only the watching node is notified (no Herd Effect)
-
-### 3. Dynamic Scaling
-- Start 2 nodes
-- Add more nodes while the cluster is running
-- Observe automatic integration into the election
-
-## Configuration
-
-Modify these constants in the code to customize behavior:
 ```java
+public class ServiceRegistry {
+    // Register this service instance
+    public void registerServiceInstance(String serviceAddress)
+    
+    // Get all available service addresses
+    public List<String> getAvailableServiceAddresses()
+    
+    // Subscribe to service topology changes
+    public void subscribeToServiceUpdates()
+    
+    // Unregister this service instance
+    public void unregisterServiceInstance()
+    
+    // Internal: Refresh cached service list
+    private void refreshServiceAddressList()
+}
+```
+
+### Usage Example
+
+```java
+// Create service registry
+ServiceRegistry registry = new ServiceRegistry(zooKeeperClient);
+
+// Register this service
+String myAddress = "http://localhost:8080";
+registry.registerServiceInstance(myAddress);
+
+// Discover other services
+List<String> services = registry.getAvailableServiceAddresses();
+System.out.println("Available services: " + services);
+
+// Subscribe to updates
+registry.subscribeToServiceUpdates();
+```
+
+## 🧪 Service Registry Testing Scenarios
+
+### 1. Dynamic Service Registration
+```bash
+# Start first service - observe empty registry
+# Start second service - observe it appears in registry
+# Start third service - observe all services listed
+```
+
+### 2. Service Failure Detection
+```bash
+# Start multiple services
+# Kill one service (Ctrl+C)
+# Observe automatic removal from registry
+# Remaining services see updated list
+```
+
+### 3. Network Partition Recovery
+```bash
+# Start services
+# Stop ZooKeeper temporarily
+# Restart ZooKeeper
+# Observe services re-register automatically
+```
+
+## 🎓 Service Registry Learning Points
+
+### 1. **Service Discovery Patterns**
+
+**Client-Side Discovery:**
+- Clients query registry directly
+- Clients handle load balancing
+- Lower latency, higher client complexity
+
+**Server-Side Discovery:**
+- Load balancer queries registry
+- Clients connect to load balancer
+- Higher latency, simpler clients
+
+### 2. **Health Checking Strategies**
+
+**Ephemeral Nodes (This Implementation):**
+- Automatic cleanup on disconnect
+- Session-based health checking
+- Simple but coarse-grained
+
+**Heartbeat-Based:**
+- Active health reporting
+- More granular health status
+- Requires additional complexity
+
+### 3. **Service Registry Trade-offs**
+
+**Consistency vs Availability:**
+- Strong consistency: All clients see same view
+- High availability: Registry remains accessible during partitions
+- ZooKeeper provides strong consistency
+
+### 4. **Real-World Considerations**
+
+**Service Metadata:**
+- Version information
+- Health status
+- Capability descriptions
+- Load metrics
+
+**Security:**
+- Authentication for registration
+- Authorization for discovery
+- Encrypted communication
+
+## 🔧 Configuration
+
+### Service Registry Settings
+```java
+// In ServiceRegistry.java
+private static final String SERVICE_REGISTRY_ROOT_PATH = "/service_registry";
+
+// In Application.java
 private static final String ZOOKEEPER_SERVER_ADDRESS = "localhost:2181";
 private static final int ZOOKEEPER_SESSION_TIMEOUT_MS = 3000;
-private static final String LEADER_ELECTION_NAMESPACE = "/election";
 ```
 
-## Troubleshooting
+### Customization Options
+- Change registry root path for different service types
+- Adjust session timeout for different network conditions
+- Modify service address format (HTTP, TCP, etc.)
 
-### Connection Refused
-- Ensure ZooKeeper is running on `localhost:2181`
-- Check firewall settings
+## 🐛 Troubleshooting Service Registry
 
-### Session Timeout
-- Increase `ZOOKEEPER_SESSION_TIMEOUT_MS` if network is slow
-- Default: 3000ms (3 seconds)
+### Common Issues
 
-### Port Already in Use
-- Change ZooKeeper port in `zoo.cfg`
-- Update `ZOOKEEPER_SERVER_ADDRESS` in the code
-
-## Key Concepts Demonstrated
-
-- **Ephemeral Sequential Nodes**: Automatically deleted when client disconnects
-- **Watches**: Efficient notification mechanism
-- **Herd Effect Elimination**: Only one node watches its predecessor
-- **Automatic Failover**: Seamless leader re-election on failure
-
-## Learning Objectives
-
-This implementation helps understand:
-- Distributed consensus mechanisms
-- ZooKeeper coordination service
-- Fault-tolerant system design
-- Leader election patterns in distributed systems
-
-## Cleanup
-
-Stop ZooKeeper server:
+**Services Not Appearing:**
 ```bash
-bin/zkServer.sh stop  # Linux/Mac
-bin\zkServer.cmd stop # Windows
+# Check ZooKeeper connection
+bin/zkCli.sh
+ls /service_registry
 ```
 
-Remove znodes (optional):
+**Stale Service Entries:**
+- Verify ephemeral node creation
+- Check session timeout settings
+- Monitor ZooKeeper logs
+
+**Discovery Delays:**
+- Watch events may have slight delays
+- Consider polling as backup mechanism
+- Tune ZooKeeper tick time
+
+## 🧹 Cleanup
+
 ```bash
-zkCli.sh
-deleteall /election
+# Stop ZooKeeper
+bin/zkServer.sh stop
+
+# Clean up service registry (optional)
+bin/zkCli.sh
+deleteall /service_registry
 quit
 ```
 
-## License
+## 📚 Service Registry Resources
 
-This is educational code for learning purposes.
+### Patterns and Best Practices
+- [Microservices Patterns - Service Registry](https://microservices.io/patterns/service-registry.html)
+- [Service Discovery in Distributed Systems](https://www.nginx.com/blog/service-discovery-in-a-microservices-architecture/)
+- [ZooKeeper Service Discovery Recipe](https://zookeeper.apache.org/doc/current/recipes.html)
 
-## References
+### Alternative Implementations
+- **Consul**: HashiCorp's service discovery solution
+- **Eureka**: Netflix's service registry
+- **etcd**: CoreOS distributed key-value store
+- **Kubernetes Services**: Built-in service discovery
 
-- [Apache ZooKeeper Documentation](https://zookeeper.apache.org/doc/current/)
-- [ZooKeeper Recipes - Leader Election](https://zookeeper.apache.org/doc/current/recipes.html#sc_leaderElection)
+## 🤝 Extending This Implementation
+
+Ideas for enhancement:
+- Add service health checks beyond session monitoring
+- Implement service versioning and compatibility
+- Add service metadata (tags, capabilities, load metrics)
+- Create client-side load balancing
+- Add service dependency tracking
+
+## 📄 License
+
+This project is for educational purposes. Use freely for learning service registry and discovery concepts.
 
 ---
 
-**Note**: This implementation is for educational purposes only and demonstrates core concepts. Production systems should include additional error handling, logging, and monitoring capabilities.
+**💡 Learning Tip**: Try running this with different service configurations and observe how the registry maintains real-time awareness of service topology. This is the foundation of modern microservices architectures!
