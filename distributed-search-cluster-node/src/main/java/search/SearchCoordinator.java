@@ -12,14 +12,20 @@ import networking.WebClient;
 import org.apache.zookeeper.KeeperException;
 
 import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class SearchCoordinator implements OnRequestCallback {
     private static final String ENDPOINT = "/search";
-    private static final String BOOK_DIRECTORY = "./resources/books";
+    private static final String BOOK_DIRECTORY = "/books";
     private final ServiceRegistry workerServiceRegistry;
     private final WebClient client;
     private final List<String> documents;
@@ -162,10 +168,36 @@ public class SearchCoordinator implements OnRequestCallback {
     }
 
     private List<String> readDocumentsList() {
-        File documentDirectory = new File(BOOK_DIRECTORY);
-        return Arrays.asList(documentDirectory.list())
-                .stream()
-                .map(documentName -> BOOK_DIRECTORY + "/" + documentName)
-                .collect(Collectors.toList());
+        try {
+            URL resource = getClass().getResource(BOOK_DIRECTORY);
+            if (resource == null) {
+                System.err.println("Error: Could not find books directory in resources");
+                return new ArrayList<>();
+            }
+
+            URI uri = resource.toURI();
+            Path booksPath;
+
+            if (uri.getScheme().equals("jar")) {
+                // Running from JAR
+                FileSystem fileSystem = FileSystems.newFileSystem(uri, Collections.emptyMap());
+                booksPath = fileSystem.getPath(BOOK_DIRECTORY);
+            } else {
+                // Running from IDE
+                booksPath = Paths.get(uri);
+            }
+
+            try (Stream<Path> paths = Files.walk(booksPath, 1)) {
+                return paths
+                        .filter(Files::isRegularFile)
+                        .filter(path -> path.toString().endsWith(".txt"))
+                        .map(path -> path.toString())
+                        .collect(Collectors.toList());
+            }
+        } catch (Exception e) {
+            System.err.println("Error reading books directory: " + e.getMessage());
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 }

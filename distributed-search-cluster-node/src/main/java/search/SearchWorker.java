@@ -9,6 +9,9 @@ import networking.OnRequestCallback;
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -33,7 +36,7 @@ public class SearchWorker implements OnRequestCallback {
         System.out.println(String.format("Received %d documents to process", documents.size()));
         Result result = new Result();
 
-        for (String document : documents){
+        for (String document : documents) {
             List<String> words = parseWordsFromDocumentData(document);
             DocumentData documentData = TFIDF.createDocumentData(words, task.getSearchTerms());
             result.addDocumentData(document, documentData);
@@ -42,17 +45,21 @@ public class SearchWorker implements OnRequestCallback {
     }
 
     private List<String> parseWordsFromDocumentData(String document) {
-        FileReader fileReader = null;
         try {
-            fileReader = new FileReader(document);
-        }
-        catch (FileNotFoundException e){
+            InputStream inputStream = getClass().getResourceAsStream(document);
+            if (inputStream == null) {
+                System.out.println("Error: Could not find document: " + document);
+                return Collections.emptyList();
+            }
+
+            BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(inputStream));
+            List<String> lines = bufferedReader.lines().collect(Collectors.toList());
+            List<String> words = TFIDF.getWordsFromDocument(lines);
+            bufferedReader.close();
+            return words;
+        } catch (IOException e) {
+            System.out.println("Error reading document: " + document + " - " + e.getMessage());
             return Collections.emptyList();
         }
-
-        BufferedReader bufferedReader = new BufferedReader(fileReader);
-        List<String> lines = bufferedReader.lines().collect(Collectors.toList());
-        List<String> words = TFIDF.getWordsFromDocument(lines);
-        return words;
     }
 }
