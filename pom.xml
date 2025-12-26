@@ -6,7 +6,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.distributed.zookeeper</groupId>
-    <artifactId>zookeeper-leader-election</artifactId>
+    <artifactId>distributed-cluster-node</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
