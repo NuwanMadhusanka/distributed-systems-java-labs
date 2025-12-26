@@ -18,9 +18,11 @@ public class Application implements Watcher {
         Application application = new Application();
         ZooKeeper zooKeeper = application.connectToZooKeeper();
 
-        ServiceRegistry serviceRegistry = new ServiceRegistry(zooKeeper);
+        ServiceRegistry workerServiceRegistry = new ServiceRegistry(zooKeeper, ServiceRegistry.WORKERS_REGISTRY_ZNODE);
+        ServiceRegistry coordinatorsServiceRegistry = new ServiceRegistry(zooKeeper, ServiceRegistry.COORDINATORS_REGISTRY_ZNODE);
 
-        OnElectionAction onElectionAction = new OnElectionAction(serviceRegistry, currentServerPort);
+
+        OnElectionAction onElectionAction = new OnElectionAction(workerServiceRegistry, coordinatorsServiceRegistry, currentServerPort);
 
         LeaderElection leaderElection = new LeaderElection(zooKeeper, onElectionAction);
         leaderElection.registerForLeaderElection();

@@ -9,14 +9,18 @@ import java.util.List;
 
 public class ServiceRegistry implements Watcher {
 
-    private static final String SERVICE_REGISTRY_ROOT_PATH = "/service_registry";
+    public static final String WORKERS_REGISTRY_ZNODE = "/workers_service_registry";
+    public static final String COORDINATORS_REGISTRY_ZNODE = "/coordinators_service_registry";
+
     private final ZooKeeper zooKeeperClient;
+    private String serviceRegistryZnode = null;
     private String currentServiceNodePath = null;
     private List<String> cachedServiceAddresses = null;
 
-    public ServiceRegistry(ZooKeeper zooKeeperClient) {
+    public ServiceRegistry(ZooKeeper zooKeeperClient, String serviceRegistryZnode) {
         this.zooKeeperClient = zooKeeperClient;
-        initializeServiceRegistryRoot();
+        this.serviceRegistryZnode = serviceRegistryZnode;
+        initializeServiceRegistryNode();
     }
 
     public void registerServiceInstance(String serviceAddress) throws InterruptedException, KeeperException {
@@ -25,7 +29,7 @@ public class ServiceRegistry implements Watcher {
             return;
         }
 
-        this.currentServiceNodePath = zooKeeperClient.create(SERVICE_REGISTRY_ROOT_PATH + "/n", serviceAddress.getBytes(), ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.EPHEMERAL_SEQUENTIAL);
+        this.currentServiceNodePath = zooKeeperClient.create(serviceRegistryZnode + "/n", serviceAddress.getBytes(), ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.EPHEMERAL_SEQUENTIAL);
         System.out.println("Registered to service registry");
     }
 
@@ -59,11 +63,11 @@ public class ServiceRegistry implements Watcher {
     }
 
     private synchronized void refreshServiceAddressList() throws InterruptedException, KeeperException {
-        List<String> serviceNodeNames = zooKeeperClient.getChildren(SERVICE_REGISTRY_ROOT_PATH, this);
+        List<String> serviceNodeNames = zooKeeperClient.getChildren(serviceRegistryZnode, this);
         List<String> serviceAddresses = new ArrayList<>(serviceNodeNames.size());
 
         for (String serviceNodeName : serviceNodeNames) {
-            String serviceNodeFullPath = SERVICE_REGISTRY_ROOT_PATH + "/" + serviceNodeName;
+            String serviceNodeFullPath = serviceRegistryZnode + "/" + serviceNodeName;
             Stat nodeStatistics = zooKeeperClient.exists(serviceNodeFullPath, false);
             if (nodeStatistics == null) {
                 continue;
@@ -78,10 +82,10 @@ public class ServiceRegistry implements Watcher {
         System.out.println("The cluster addresses are: " + this.cachedServiceAddresses);
     }
 
-    private void initializeServiceRegistryRoot() {
+    private void initializeServiceRegistryNode() {
         try {
-            if (zooKeeperClient.exists(SERVICE_REGISTRY_ROOT_PATH, false) == null) {
-                zooKeeperClient.create(SERVICE_REGISTRY_ROOT_PATH, new byte[]{}, ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.PERSISTENT);
+            if (zooKeeperClient.exists(serviceRegistryZnode, false) == null) {
+                zooKeeperClient.create(serviceRegistryZnode, new byte[]{}, ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.PERSISTENT);
             }
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
