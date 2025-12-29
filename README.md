@@ -10,6 +10,18 @@ This isn't just code - it's a complete distributed systems education compressed 
 
 A comprehensive learning project implementing a distributed document search engine using Java, demonstrating key distributed systems concepts and cloud computing principles.
 
+## Disclaimer & License
+
+This project is based on the Udemy course
+"Distributed Systems & Cloud Computing with Java" by Michael Pogrebinsky.
+
+The original source code is licensed under the MIT License:
+see [LICENSE](./LICENSE) for details.
+
+This repository is intended for **educational and learning purposes only**.
+Modifications and documentation are added by me for learning
+distributed systems concepts.
+
 ## 📚 Learning Context
 
 This project was developed as part of the **"Distributed Systems & Cloud Computing with Java 
